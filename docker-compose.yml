@@ -1,0 +1,8 @@
+services:
+  retail-analytics:
+    build: .
+    container_name: retail-analytics
+    volumes:
+      - ./data:/app/data
+      - ./results:/app/results
+    command: python main.py
