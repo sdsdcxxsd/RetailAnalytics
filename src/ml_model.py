@@ -8,14 +8,14 @@ from src.analytics import save_table
 def run_ml(df):
     print("\n=== МАШИННОЕ ОБУЧЕНИЕ ===")
 
-    # 1. Отбираем покупки известных клиентов
+    # отбираем покупки известных клиентов
     sales = df.filter(
         (F.col("IsProduct") == True) &
         (F.col("OperationType") == "Sale") &
         (F.col("CustomerID").isNotNull())
     )
 
-    # 2. Рассчитываем RFM
+    # рассчитываем RFM
     last_date = df.agg(F.max("Date")).first()[0]
 
     rfm = sales.groupBy("CustomerID").agg(
@@ -45,7 +45,7 @@ def run_ml(df):
 
     save_table(rfm, "customer_rfm")
 
-    # 3. Объединяем признаки в один вектор
+    # подготавливаем данные для модели
     assembler = VectorAssembler(
         inputCols=["Recency", "Frequency", "Monetary"],
         outputCol="features"
@@ -53,7 +53,7 @@ def run_ml(df):
 
     data = assembler.transform(rfm)
 
-    # 4. Масштабируем признаки
+    # масштабируем признаки
     scaler = StandardScaler(
         inputCol="features",
         outputCol="scaledFeatures"
@@ -62,7 +62,7 @@ def run_ml(df):
     scaler_model = scaler.fit(data)
     data = scaler_model.transform(data)
 
-    # 5. Обучаем модель K-Means
+    # обучаем модель K-Means
     kmeans = KMeans(
         k=3,
         seed=42,
@@ -71,10 +71,10 @@ def run_ml(df):
 
     model = kmeans.fit(data)
 
-    # Распределяем покупателей по группам
+    # распределяем покупателей по группам
     predictions = model.transform(data)
 
-    # 6. Оцениваем качество кластеризации
+    # проверяем качество разделения покупателей на группы
     evaluator = ClusteringEvaluator(
         featuresCol="scaledFeatures",
         metricName="silhouette"
@@ -82,10 +82,10 @@ def run_ml(df):
 
     score = evaluator.evaluate(predictions)
 
-    print("\n=== КАЧЕСТВО МОДЕЛИ ===")
+    print("\n=== Качество модели ===")
     print("Silhouette:", round(score, 4))
 
-    # 7. Анализируем группы покупателей
+    # анализируем группы покупателей
     segments = predictions.groupBy("prediction").agg(
         F.count("*").alias("Customers"),
         F.round(F.avg("Recency"), 2).alias("AvgRecency"),
@@ -96,7 +96,7 @@ def run_ml(df):
     print("\n=== ГРУППЫ ПОКУПАТЕЛЕЙ ===")
     segments.show(truncate=False)
 
-    # 8. Сохраняем результаты
+    # сохраняем результаты
     customers = predictions.select(
         "CustomerID",
         "Recency",
@@ -115,7 +115,7 @@ def run_ml(df):
 
     save_table(metrics, "ml_metrics")
 
-    # Сохраняем обученную модель и масштабирование
+    # сохраняем обученную модель и масштабирование
     model.write().overwrite().save("results/models/kmeans")
     scaler_model.write().overwrite().save("results/models/scaler")
 

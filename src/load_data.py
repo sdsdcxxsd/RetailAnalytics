@@ -13,13 +13,13 @@ def load_data(spark):
 
     csv_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Преобразование Excel в CSV для загрузки в Spark
+    # преобразование Excel в CSV для загрузки в Spark
     print("Чтение исходного файла Excel...")
 
     pandas_df = pd.read_excel(file_path, engine="openpyxl")
     pandas_df.to_csv(csv_path, index=False)
 
-    print("Загрузка данных в PySpark...")
+    print("загрузка данных в PySpark..")
 
     df = (
         spark.read
@@ -32,11 +32,11 @@ def load_data(spark):
 
 
 def inspect_data(df):
-    print("\n=== ОБЩАЯ ИНФОРМАЦИЯ ===")
+    print("\n=== общая инф ===")
     print("Количество строк:", df.count())
     print("Количество столбцов:", len(df.columns))
 
-    print("\n=== СТРУКТУРА ДАННЫХ ===")
+    print("\n=== структура данных ===")
     df.printSchema()
 
     print("\n=== ПЕРВЫЕ 10 СТРОК ===")
@@ -48,16 +48,16 @@ def inspect_data(df):
         for c in df.columns
     ]).show(truncate=False)
 
-    print("\n=== КОЛИЧЕСТВО ПОЛНЫХ ДУБЛИКАТОВ ===")
+    print("\n=== кол-во дублекатов ===")
     print(df.count() - df.dropDuplicates().count())
 
-    print("\n=== ПЕРИОД ИССЛЕДОВАНИЯ ===")
+    print("\n=== период иследования ===")
     df.select(
         F.min("InvoiceDate").alias("Начало"),
         F.max("InvoiceDate").alias("Конец")
     ).show()
 
-    print("\n=== СТРАНЫ ПОКУПАТЕЛЕЙ ===")
+    print("\n=== страны покупателей ===")
     df.groupBy("Country").count().orderBy(
         F.desc("count")
     ).show(50, truncate=False)

@@ -2,7 +2,7 @@ from pathlib import Path
 from pyspark.sql import functions as F
 
 
-# Сохранение таблицы в CSV
+# сохранение таблицы в CSV
 def save_table(df, name):
     Path("results/tables").mkdir(parents=True, exist_ok=True)
     df.toPandas().to_csv(
@@ -23,15 +23,14 @@ def sales_dynamics(sales, period):
 
 def run_analytics(df):
 
-    # Оставляем только товары
+    # оставляем только товары
     products = df.filter(F.col("IsProduct") == True)
 
-    # Разделяем продажи и возвраты
+    # делим продажи и возвраты
     sales = products.filter(F.col("OperationType") == "Sale")
     returns = products.filter(F.col("OperationType") == "Return")
 
-    # 1. Основные показатели
-    print("\n=== ОСНОВНЫЕ ПОКАЗАТЕЛИ ===")
+    print("\n=== Основные показатели ===")
 
     kpi = sales.agg(
         F.countDistinct("InvoiceNo").alias("Orders"),
@@ -66,8 +65,7 @@ def run_analytics(df):
     kpi.show(truncate=False)
     save_table(kpi, "main_indicators")
 
-    # 2. Динамика продаж
-    print("\n=== ДИНАМИКА ПРОДАЖ ===")
+    print("\n=== Динамика продаж ===")
 
     sales = sales.withColumn(
         "YearMonth", F.date_format("InvoiceDate", "yyyy-MM")
@@ -87,8 +85,7 @@ def run_analytics(df):
     save_table(weekly, "weekly_dynamics")
     save_table(monthly, "monthly_sales")
 
-    # 3. Активность покупателей
-    print("\n=== АКТИВНОСТЬ ПОКУПАТЕЛЕЙ ===")
+    print("\n=== Активность покупателей ===")
 
     hourly = sales_dynamics(sales, "Hour")
     weekday = sales_dynamics(sales, "DayOfWeek")
@@ -99,8 +96,7 @@ def run_analytics(df):
     save_table(hourly, "hourly_sales")
     save_table(weekday, "weekday_sales")
 
-    # 4. Популярные товары
-    print("\n=== ПОПУЛЯРНЫЕ ТОВАРЫ ===")
+    print("\n=== Популярные товары ===")
 
     product_stats = sales.groupBy("StockCode").agg(
         F.max("Description").alias("Description"),
@@ -122,15 +118,15 @@ def run_analytics(df):
     save_table(top_quantity, "top_products_quantity")
     save_table(top_revenue, "top_products_revenue")
 
-    # 5. Доля выручки ТОП-10 товаров
-    print("\n=== КОНЦЕНТРАЦИЯ ВЫРУЧКИ ===")
+    # сколько заработали с топ 10 товаров
+    print("\n=== чистые бабосы ===")
 
     total = sales.agg(F.sum("Revenue")).first()[0]
     top_total = top_revenue.agg(F.sum("GrossRevenue")).first()[0]
 
     share = round(top_total / total * 100, 2)
 
-    print("Доля выручки ТОП-10 товаров:", share, "%")
+    print("сколько заработали с топ 10 товаров:", share, "%")
 
     concentration = df.sparkSession.createDataFrame(
         [(float(share),)], ["Top10Share"]
@@ -138,8 +134,7 @@ def run_analytics(df):
 
     save_table(concentration, "revenue_concentration")
 
-    # 6. Анализ возвратов по товарам
-    print("\n=== АНАЛИЗ ВОЗВРАТОВ ===")
+    print("\n=== анализ возвратов ===")
 
     return_stats = returns.groupBy("StockCode").agg(
         F.max("Description").alias("ReturnDescription"),
@@ -156,13 +151,13 @@ def run_analytics(df):
         "GrossRevenue": 0
     })
 
-    # Восстанавливаем названия товаров, у которых были только возвраты
+    # Восстанавливаем названия товаров у которых были только возвраты
     product_returns = product_returns.withColumn(
         "Description",
         F.coalesce("Description", "ReturnDescription")
     ).drop("ReturnDescription")
 
-    # Рассчитываем долю возвратов, если у товара были продажи
+    # Рассчитываем долю возвратов если у товара были продажи
     product_returns = product_returns.withColumn(
         "ReturnRate",
         F.when(
@@ -187,4 +182,4 @@ def run_analytics(df):
     save_table(top_returns, "top_returns")
     save_table(top_return_rate, "top_return_rate")
 
-    print("\nАналитика успешно завершена!")
+    print("\nаналитика выполнена!")

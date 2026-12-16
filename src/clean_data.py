@@ -2,24 +2,24 @@ from pyspark.sql import functions as F
 
 
 def clean_data(df):
-    print("\n=== ОЧИСТКА ДАННЫХ ===")
+    print("\n=== чистим данные ===")
 
     initial_count = df.count()
 
-    # 1. Выбираем Великобританию
+    # Пик великобритания
     df = df.filter(
         F.col("Country") == "United Kingdom"
     )
 
     uk_count = df.count()
 
-    # 2. Удаляем полные дубликаты
+    # удаляем полные дубликаты
     df = df.dropDuplicates()
 
     unique_count = df.count()
 
-    # 3. Проверяем специальные значения
-    print("\n=== ПРОВЕРКА ЦЕН И КОЛИЧЕСТВА ===")
+    # проверка специальных значений
+    print("\n=== проверка цен и кол-ва ===")
 
     df.agg(
         F.count(F.when(F.col("UnitPrice") < 0, 1))
@@ -35,7 +35,7 @@ def clean_data(df):
         .alias("negative_quantity")
     ).show()
 
-    # 4. Проверяем нетипичные коды товаров
+    # проверяем нетипичные коды товаров
     print("\n=== НЕТИПИЧНЫЕ КОДЫ ТОВАРОВ ===")
 
     df.filter(
@@ -48,14 +48,13 @@ def clean_data(df):
         F.desc("count")
     ).show(50, truncate=False)
 
-    # 5. Исключаем операции с неположительной
-    # ценой и нулевым количеством
+    # исключаем операции с неположительной ценой и нулевым количеством
     df = df.filter(
         (F.col("UnitPrice") > 0) &
         (F.col("Quantity") != 0)
     )
 
-    # 6. Определяем тип операции
+    # определяем тип операции
     is_cancelled = F.upper(
         F.col("InvoiceNo")
     ).startswith("C")
@@ -71,7 +70,7 @@ def clean_data(df):
         ).otherwise("Other")
     )
 
-    # 7. Определяем товарные позиции
+    # определяем товарные позиции
     stock_code = F.upper(F.trim(F.col("StockCode")))
 
     df = df.withColumn(
@@ -81,12 +80,12 @@ def clean_data(df):
         | (stock_code == "PADS")
     )
 
-    # 8. Заполняем отсутствующие названия
+    # заполняем отсутствующие названия
     df = df.fillna({
         "Description": "Unknown product"
     })
 
-    # 9. Преобразуем типы данных
+    # преобразуем типы данных
     df = df.withColumn(
         "CustomerID",
         F.col("CustomerID").cast("long")
@@ -97,13 +96,13 @@ def clean_data(df):
         F.col("UnitPrice").cast("decimal(18,4)")
     )
 
-    # 10. Рассчитываем стоимость позиции
+    # рассчитываем стоимость позиции
     df = df.withColumn(
         "Revenue",
         F.col("Quantity") * F.col("UnitPrice")
     )
 
-    # 11. Добавляем временные признаки
+    # добавляем временные признаки
     df = (
         df
         .withColumn("Date", F.to_date("InvoiceDate"))
@@ -119,15 +118,14 @@ def clean_data(df):
     df = df.cache()
     final_count = df.count()
 
-    # 12. Выводим результаты
-    print("\n=== РЕЗУЛЬТАТЫ ОЧИСТКИ ===")
+    print("\n=== результаты ===")
     print("Исходное количество строк:", initial_count)
     print("После выбора страны:", uk_count)
     print("Удалено дубликатов:", uk_count - unique_count)
     print("После удаления дубликатов:", unique_count)
     print("После очистки:", final_count)
 
-    print("\n=== ТИПЫ ОПЕРАЦИЙ ===")
+    print("\n=== типы операций ===")
 
     df.groupBy("OperationType").agg(
         F.count("*").alias("Rows"),
@@ -135,11 +133,11 @@ def clean_data(df):
         F.sum("Revenue").alias("Revenue")
     ).show(truncate=False)
 
-    print("\n=== ТОВАРНЫЕ КОДЫ ===")
+    print("\n=== товарные коды ===")
 
     df.groupBy("IsProduct").count().show()
 
-    # 13. Сохраняем очищенные данные
+    # сохраняем очищенные данные
     df.write.mode("overwrite").parquet(
         "data/processed/cleaned_retail"
     )
